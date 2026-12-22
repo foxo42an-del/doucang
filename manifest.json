@@ -1,0 +1,1 @@
+{"name": "狐狸豆仓", "short_name": "狐狸豆仓", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#fff6ee", "theme_color": "#ffc9a8", "lang": "zh", "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}]}
