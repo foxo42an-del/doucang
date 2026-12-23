@@ -1,0 +1,40 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>图包进相册</title><link rel="icon" href="icon.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff6ee,#1d1a26);--card:light-dark(#fff,#2a2638);--ink:light-dark(#43303a,#f4eaf0);--mute:light-dark(#7d6874,#b0a2b8);--acc:light-dark(#c9432e,#ff8a72);--on:light-dark(#fff,#2a1512);--soft2:light-dark(#d9f1ec,#23423f);--teal:light-dark(#1a6f64,#6fd0c0);--line:light-dark(#f3ddd0,#3d374e)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 -apple-system,"PingFang SC","Noto Sans SC",sans-serif}
+main{max-width:520px;margin:0 auto;padding:28px 16px calc(40px + env(safe-area-inset-bottom))}
+h1{font-size:26px;margin:0 0 4px}p{margin:0}.m{color:var(--mute);font-size:15px}
+.box{background:var(--card);border-radius:20px;padding:18px;margin-top:16px}
+button{font:inherit;font-weight:600;border:0;border-radius:14px;min-height:52px;width:100%;padding:10px 16px;background:var(--acc);color:var(--on);cursor:pointer}
+button:disabled{opacity:.5}button.done{background:var(--soft2);color:var(--teal)}button.txt{background:none;color:var(--mute);font-weight:400;font-size:15px;min-height:44px;margin-top:8px}
+#list{display:grid;gap:10px;margin-top:14px}#list button{background:none;border:2px solid var(--line);color:var(--ink)}#list button.now{background:var(--acc);border-color:var(--acc);color:var(--on)}#list button.done{background:var(--soft2);border-color:var(--soft2);color:var(--teal)}
+</style></head><body><main>
+<h1>图包进相册</h1><p class="m">图只在这台手机里过一下，不上传。</p>
+<div class="box"><p>选豆仓打好的 zip，几包可以一起选。</p><input type="file" id="f" multiple hidden><button id="pick" style="margin-top:12px">选图包</button><p id="s" class="m" role="status" style="margin-top:10px"></p></div>
+<div class="box" id="b" hidden><p>一批一批点。弹出来的菜单里选“存储图像”。</p><div id="list"></div><button class="txt" id="again">存过的也重新给我一遍</button></div>
+</main><script>
+const $=i=>document.getElementById(i),N=30,KEY='fox-xc';
+let saved=new Set();try{saved=new Set(JSON.parse(localStorage.getItem(KEY)||'[]'))}catch(e){}
+const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify([...saved]))}catch(e){}};
+const S=t=>$('s').textContent=t,all=new Map();let led=null,B=[];
+$('pick').onclick=()=>$('f').click();
+async function unpack(f){let at=0,ok=false;while(at+30<=f.size){const h=new DataView(await f.slice(at,at+30).arrayBuffer());if(h.getUint32(0,true)!==0x04034b50)break;
+  const m=h.getUint16(8,true),z=h.getUint32(18,true),nl=h.getUint16(26,true),xl=h.getUint16(28,true),s0=at+30+nl+xl;if(m||h.getUint16(6,true)&8||s0+z>f.size)break;
+  const nm=new TextDecoder().decode(await f.slice(at+30,at+30+nl).arrayBuffer()),d=f.slice(s0,s0+z);at=s0+z;
+  if(nm==='ledger.json'){const o=JSON.parse(await d.text());if(o.pack&&o.main){ok=true;if(!led||(+o.main.t||0)>=(+led.t||0))led=o.main}}
+  else{const g=nm.match(/^img\/([\w-]+)\.(png|jpg|webp)$/);if(g)all.set(g[1],{d,x:g[2]})}}return ok}
+$('f').onchange=async()=>{const fs=[...$('f').files];$('f').value='';if(!fs.length)return;$('pick').disabled=true;let bad=0;
+  for(const[i,f]of fs.entries()){S(`正在拆第 ${i+1}/${fs.length} 包`);try{if(!await unpack(f))bad++}catch(e){bad++}}
+  $('pick').disabled=false;$('pick').textContent='再选几包';group(bad)};
+function group(bad){const L=[];let old=0;if(led)for(const p of led.pats||[]){if(!p.img||p.done||!all.has(p.img))continue;if(saved.has(p.img)){old++;continue}
+    const a=all.get(p.img);L.push({id:p.img,d:a.d,x:a.x,n:String(p.n||'图纸').replace(/[\\/:*?"<>|\n]/g,' ').trim().slice(0,40)||'图纸'})}
+  B=[];for(let i=0;i<L.length;i+=N)B.push({a:i+1,l:L.slice(i,i+N),ok:false});
+  S((L.length?`挑出 ${L.length} 张没拼过的图。`:led?(old?'这几包里的图都存过了。':'这几包里没有没拼过的图。'):'这些不是豆仓打的包。')+(old&&L.length?`另外 ${old} 张存过了，没再算。`:'')+(bad&&led?`有 ${bad} 个文件打不开，跳过了。`:''));
+  $('b').hidden=!L.length&&!old;$('again').hidden=!old;draw()}
+function draw(){const now=B.findIndex(b=>!b.ok);$('list').replaceChildren(...B.map((b,i)=>{const e=document.createElement('button');e.textContent=b.ok?`第 ${i+1} 批存好了`:`存第 ${i+1} 批（${b.l.length} 张）`;e.className=b.ok?'done':i===now?'now':'';e.onclick=()=>send(b,i);return e}))}
+let going=false;async function send(b,i){if(going)return;const T={png:'image/png',jpg:'image/jpeg',webp:'image/webp'},fs=b.l.map((o,k)=>new File([o.d],`${String(b.a+k).padStart(3,'0')} ${o.n}.${o.x}`,{type:T[o.x]}));
+  if(!navigator.canShare?.({files:fs})){S('这个浏览器存不了，用 Safari 打开这个网页再试。');return}
+  going=true;try{await navigator.share({files:fs});b.ok=true;for(const o of b.l)saved.add(o.id);keep();S(B.every(x=>x.ok)?'全部存完了，去相册看看。':`第 ${i+1} 批好了，接着点下一批。`);draw()}
+  catch(e){S(e.name==='AbortError'?'这批没存，再点一次就行。':'这批没弹出来，再点一次。')}finally{going=false}}
+$('again').onclick=()=>{for(const id of all.keys())saved.delete(id);keep();group(0)};
+</script></body></html>
